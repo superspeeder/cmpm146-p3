@@ -31,7 +31,10 @@ def attack_strongest_enemy_planet(state):
     strongest_planet = max(state.my_planets(), key=lambda t: t.num_ships, default=None)
 
     # (3) Find the weakest enemy planet.
-    enemy_strongest_planet = max(state.enemy_planets(), key=lambda t: t.num_ships, default=None)
+    enemy_planet_ships = {}
+    for planet in state.enemy_planets():
+        enemy_planet_ships[planet] = planet.num_ships
+    enemy_strongest_planet = max(enemy_planet_ships, key=enemy_planet_ships.get)
 
     if not strongest_planet or not enemy_strongest_planet:
         # No legal source or destination
@@ -90,19 +93,19 @@ def spread_to_closest_planet(state):
             closest_planet = planet_distances[min_distance]
       
     if closest_planet in state.enemy_planets():
-        planet_cost = strongest_planet.num_ships / 2
+        conquer_cost = strongest_planet.num_ships / 2
     elif strongest_planet.num_ships > closest_planet.num_ships + 1:
-        planet_cost = closest_planet.num_ships + 1
+        conquer_cost = closest_planet.num_ships + 1
     else:
-        planet_cost = strongest_planet.num_ships / 2
-    #todo: change planet_cost to increase for enemy planets to compensate for passive fleets
+        conquer_cost = strongest_planet.num_ships / 2
+    #todo: change conquer_cost to increase for enemy planets to compensate for passive fleets
     #consider putting check inside of the behvior instead for now
     if not strongest_planet or not closest_planet:
         # No legal source or destination
         return False
     else:
         # (4) Send half the ships from my strongest planet to the weakest enemy planet.
-        return issue_order(state, strongest_planet.ID, closest_planet.ID, planet_cost)
+        return issue_order(state, strongest_planet.ID, closest_planet.ID, conquer_cost)
     
 def spread_to_cheapest_planet(state):
     # (1) If we currently have a fleet in flight, just do nothing.
@@ -114,36 +117,44 @@ def spread_to_cheapest_planet(state):
     planet_ships = {}
     for planet in state.my_planets():
         planet_ships[planet] = planet.num_ships
-    strongest_planet = max(planet_ships, key=planet_ships.get)
+    my_strongest_planet = max(planet_ships, key=planet_ships.get)
+
+    enemy_planet_ships = {}
+    for planet in state.enemy_planets():
+        enemy_planet_ships[planet] = planet.num_ships
+    if len(enemy_planet_ships) == 0:
+        return False
+    enemy_strongest_planet = max(enemy_planet_ships, key=enemy_planet_ships.get)
 
     not_my_planet_ships = {}
     for planet in state.not_my_planets():
-        ship_count = planet.num_ships
-        not_my_planet_ships[planet] = ship_count
+        fleet_pursuing = False
+        for fleet in state.my_fleets():
+            if fleet.destination_planet == planet.ID:
+                fleet_pursuing = True
+                break
+        if fleet_pursuing == True:
+            continue
+        not_my_planet_ships[planet] = planet.num_ships + state.distance(planet.ID,my_strongest_planet.ID)
     if len(not_my_planet_ships) <1:
                 return False
     weakest_avail_planet = min(not_my_planet_ships,key = not_my_planet_ships.get)
     
-    
-    for fleet in state.my_fleets():
-        while fleet.destination_planet == weakest_avail_planet.ID:
-            not_my_planet_ships.pop(weakest_avail_planet)
-            if len(not_my_planet_ships) <1:
-                return False
-            weakest_avail_planet = min(not_my_planet_ships,key = not_my_planet_ships.get)
-      
-    if weakest_avail_planet in state.enemy_planets():
-        planet_cost = strongest_planet.num_ships / 2
-    elif strongest_planet.num_ships > weakest_avail_planet.num_ships + 1:
-        planet_cost = weakest_avail_planet.num_ships + 1
+    strongest_enemy_distance_target = state.distance(enemy_strongest_planet.ID,weakest_avail_planet.ID)
+    my_strongest_distance_target = state.distance(my_strongest_planet.ID,weakest_avail_planet.ID)
+    if weakest_avail_planet in state.neutral_planets():
+        #issue: figure out how to send just the right size fleet and not too much
+        conquer_cost = abs(my_strongest_distance_target - strongest_enemy_distance_target)*5 + weakest_avail_planet.num_ships + 1
+    elif weakest_avail_planet in state.enemy_planets():
+        conquer_cost = my_strongest_distance_target*5 + weakest_avail_planet.num_ships + 1
     else:
-        planet_cost = strongest_planet.num_ships / 2
-    #todo: change planet_cost to increase for enemy planets to compensate for passive fleets
+        conquer_cost = my_strongest_planet.num_ships / 2
+    #todo: change conquer_cost to increase for enemy planets to compensate for passive fleets
     #consider putting check inside of the behvior instead for now
-    if not strongest_planet or not weakest_avail_planet:
+    if not my_strongest_planet or not weakest_avail_planet :
         # No legal source or destination
         return False
     else:
         # (4) Send half the ships from my strongest planet to the weakest enemy planet.
-        return issue_order(state, strongest_planet.ID, weakest_avail_planet.ID, planet_cost)
+        return issue_order(state, my_strongest_planet.ID, weakest_avail_planet.ID, conquer_cost)
 

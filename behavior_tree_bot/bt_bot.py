@@ -45,6 +45,7 @@ def setup_behavior_tree():
     attack_closest = Action(spread_to_closest_planet)
     adjacent_plan.child_nodes = [planet_check,attack_closest]
 
+    attack_strongest = Action(attack_strongest_enemy_planet)
     attack_cheapest = Action(spread_to_cheapest_planet)
 
     root.child_nodes = [attack_cheapest]
