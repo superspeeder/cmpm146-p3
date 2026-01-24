@@ -1,6 +1,6 @@
-import sys
+import sys, math
 sys.path.insert(0, '../')
-from planet_wars import issue_order
+from planet_wars import Fleet, Planet, PlanetWars, issue_order
 from heapq import heappop, heappush
 
 
@@ -158,3 +158,118 @@ def spread_to_cheapest_planet(state):
         # (4) Send half the ships from my strongest planet to the weakest enemy planet.
         return issue_order(state, my_strongest_planet.ID, weakest_avail_planet.ID, conquer_cost)
 
+
+ENEMY_CONQUER_VALUE = 4 # TODO: tune
+
+def calculate_planet_score(planet: Planet) -> int:
+    pass
+
+def spread_lowest_total_cost(state: PlanetWars):
+    """
+    The general idea behind my algorithm here is that I can use static scoring to check for where is the most effective planet to send ships to.
+    
+    The goal is to score planets based on:
+        if enemy is targeting it (consider the additional cost of this too)
+        target planet growth rate
+        total ship cost to capture (based on growth rate and distance)
+        recovery time overall
+        recovery time for planet sending fleet
+        
+    An aggressive strategy to try might also include the following:
+        attempting to swipe planets out from under the enemy if possible (when enemy sends fleet to planet we can capture and make uncapturable for the enemy, do that unless we can gain a larger total ship count through other means).
+
+    Some things to look into:
+        are we allowed to feed forward information, if so can we develop a strategy and modify it as the enemy makes their moves (and does this add anything to our bot's success)?
+
+    Some tricks:
+        we can check if a planet will become an enemy planet and calculate the actual cost based on that
+    """
+    # Calculate the relative costs for each target planet from each of our planets
+    
+    moves: dict[tuple[int, int], int] = {} # number of ships for move
+    costs: dict[tuple[int, int], int] = {}
+    capture_values: dict[int, int] = {} # For now, capture value is just growth rate (+ ENEMY_CONQUER_VALUE if owned by an enemy)
+    enemy_targets: dict[int, Fleet] = {}
+    already_targeted_destinations: set[int] = set()
+    
+    # For now, disallow any planets with only 1 ship since we will never send from them anyways
+    allowed_start_points: set[int] = {planet.ID for planet in state.my_planets() if planet.num_ships > 1}
+    
+    lowest_cost_cost: int = math.inf
+    lowest_cost_move: tuple[int, int] | None = None
+    
+    # Prevent us from sending ships to a planet for no reason
+    for fleet in state.my_fleets():
+        already_targeted_destinations.add(fleet.destination_planet)
+    
+    for other in state.enemy_planets():
+        if other.ID in already_targeted_destinations:
+            continue
+        
+        for planet_id in allowed_start_points:
+            planet = state.planets[planet_id]
+            distance = state.distance(planet_id, other.ID)
+            other_growth_rate = other.growth_rate
+            my_growth_rate = planet.growth_rate
+            total_required_ships_for_capture = other_growth_rate * distance + other.num_ships + 1
+            turns_to_recover = math.ceil(total_required_ships_for_capture / my_growth_rate) # TODO: use this to affect cost
+            capture_value = other_growth_rate + ENEMY_CONQUER_VALUE
+            if total_required_ships_for_capture >= planet.num_ships:
+                continue # Not enough ships to capture
+
+            costs[(planet_id, other.ID)] = total_required_ships_for_capture
+            capture_values[(planet_id, other.ID)] = capture_value
+            moves[(planet_id, other.ID)] = total_required_ships_for_capture
+            if total_required_ships_for_capture < lowest_cost_cost:
+                lowest_cost_cost = total_required_ships_for_capture
+                lowest_cost_move = (planet_id, other.ID)
+            
+
+    for other in state.neutral_planets():
+        if other.ID in already_targeted_destinations:
+            continue
+        
+        turns_until_capture = math.inf
+        if other.ID in enemy_targets:
+            turns_until_capture = enemy_targets[other.ID].turns_remaining()
+        
+        for planet_id in allowed_start_points:
+            planet = state.planets[planet_id]
+            distance = state.distance(planet_id, other.ID)
+            other_growth_rate = other.growth_rate
+            if turns_until_capture > distance:
+                if math.isinf(turns_until_capture):
+                    # not targeted
+                    ships_required = other.num_ships + 1
+                    capture_value = other_growth_rate
+                    if planet.num_ships <= ships_required:
+                        continue
+                    
+                    costs[(planet_id, other.ID)] = ships_required
+                    capture_values[(planet_id, other.ID)] = capture_value
+                    moves[(planet_id, other.ID)] = ships_required
+                    if ships_required < lowest_cost_cost:
+                        lowest_cost_cost = ships_required
+                        lowest_cost_move = (planet_id, other.ID)
+                        
+                else:
+                    # targeted, calculate number of ships required for hold and cost of holding
+                    turns_before_attack_after_capture = turns_until_capture - distance
+                    total_growth_before_attack = turns_before_attack_after_capture * other_growth_rate
+                    ships_required_after_capture = max(0, enemy_targets[other.ID].num_ships - total_growth_before_attack) + 1
+                    ships_required = ships_required_after_capture + other.num_ships # total number of ships required to capture and hold planet
+                    capture_value = other_growth_rate + ENEMY_CONQUER_VALUE
+                    if planet.num_ships <= ships_required:
+                        continue # Not enough ships on this planet
+                    
+                    costs[(planet_id, other.ID)] = ships_required
+                    capture_values[(planet_id, other.ID)] = capture_value
+                    moves[(planet_id, other.ID)] = ships_required
+                    if ships_required < lowest_cost_cost:
+                        lowest_cost_cost = ships_required
+                        lowest_cost_move = (planet_id, other.ID)
+
+    if lowest_cost_move is None:
+        return False
+    
+    return issue_order(state, lowest_cost_move[0], lowest_cost_move[1], moves[lowest_cost_move])
