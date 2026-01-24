@@ -145,6 +145,7 @@ def spread_to_cheapest_planet(state):
     closer_to_target = my_strongest_distance_target - strongest_enemy_distance_target
     #negative = our planet is closer, positive = enemy is closer
     conquer_cost =  69
+    growth_rate = weakest_avail_planet.growth_rate
     if weakest_avail_planet in state.neutral_planets():
         #issue: figure out how to send just the right size fleet and not too much
         #solution check if my strongest distance - strongest enemy distance is neg or pos
