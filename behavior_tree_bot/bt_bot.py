@@ -43,12 +43,14 @@ def setup_behavior_tree():
     adjacent_plan = Sequence(name = 'Ajdacent Strategy')
     fleet_enroute = Check(if_fleet_pursuing_closest)
     attack_closest = Action(spread_to_closest_planet)
-    adjacent_plan.child_nodes = [planet_check,attack_closest]
+    adjacent_plan.child_nodes = [planet_check, attack_closest]
 
     attack_strongest = Action(attack_strongest_enemy_planet)
     attack_cheapest = Action(spread_to_cheapest_planet)
 
-    root.child_nodes = [attack_cheapest]
+    attack_best_value = Action(spread_lowest_total_cost)
+
+    root.child_nodes = [attack_best_value]
 
     logging.info('\n' + root.tree_to_string())
     return root
