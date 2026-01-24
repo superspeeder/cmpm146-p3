@@ -142,13 +142,27 @@ def spread_to_cheapest_planet(state):
     
     strongest_enemy_distance_target = state.distance(enemy_strongest_planet.ID,weakest_avail_planet.ID)
     my_strongest_distance_target = state.distance(my_strongest_planet.ID,weakest_avail_planet.ID)
+    closer_to_target = my_strongest_distance_target - strongest_enemy_distance_target
+    #negative = our planet is closer, positive = enemy is closer
+    conquer_cost =  69
     if weakest_avail_planet in state.neutral_planets():
         #issue: figure out how to send just the right size fleet and not too much
-        conquer_cost = abs(my_strongest_distance_target - strongest_enemy_distance_target)*5 + weakest_avail_planet.num_ships + 1
+        #solution check if my strongest distance - strongest enemy distance is neg or pos
+        #if negative that means were closer but if positive that means enemy is closer
+        #if enemy closer than multiply by 5
+        #if negative then don't multiply
+        if closer_to_target > 0:
+            conquer_cost =  (closer_to_target)*5 + weakest_avail_planet.num_ships + 1
+        elif closer_to_target < 0:
+            conquer_cost =  weakest_avail_planet.num_ships *2
+        for every in state.enemy_fleets():
+            if every.destination_planet == weakest_avail_planet and every.turns_remaining < my_strongest_distance_target:
+                conquer_cost = (my_strongest_distance_target - every.turns_remaining)*5 + weakest_avail_planet.num_ships + 1
     elif weakest_avail_planet in state.enemy_planets():
-        conquer_cost = my_strongest_distance_target*5 + weakest_avail_planet.num_ships + 1
+        growth = weakest_avail_planet.growth_rate
+        conquer_cost = my_strongest_distance_target*growth + weakest_avail_planet.num_ships + 1
     else:
-        conquer_cost = my_strongest_planet.num_ships / 2
+        conquer_cost = 1
     #todo: change conquer_cost to increase for enemy planets to compensate for passive fleets
     #consider putting check inside of the behvior instead for now
     if not my_strongest_planet or not weakest_avail_planet :
