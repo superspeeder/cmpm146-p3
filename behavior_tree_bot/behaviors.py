@@ -1,3 +1,4 @@
+import logging
 import sys, math
 sys.path.insert(0, '../')
 from planet_wars import Fleet, Planet, PlanetWars, issue_order
@@ -174,6 +175,7 @@ def spread_to_cheapest_planet(state):
 
 
 ENEMY_CONQUER_VALUE = 4 # TODO: tune
+GROWTH_VALUE = 3
 
 def calculate_planet_score(planet: Planet) -> int:
     pass
@@ -231,11 +233,11 @@ def spread_lowest_total_cost(state: PlanetWars):
             if total_required_ships_for_capture >= planet.num_ships:
                 continue # Not enough ships to capture
 
-            costs[(planet_id, other.ID)] = total_required_ships_for_capture
+            costs[(planet_id, other.ID)] = total_required_ships_for_capture - GROWTH_VALUE * other_growth_rate
             capture_values[(planet_id, other.ID)] = capture_value
             moves[(planet_id, other.ID)] = total_required_ships_for_capture
-            if total_required_ships_for_capture < lowest_cost_cost:
-                lowest_cost_cost = total_required_ships_for_capture
+            if costs[(planet_id, other.ID)] < lowest_cost_cost:
+                lowest_cost_cost = costs[(planet_id, other.ID)]
                 lowest_cost_move = (planet_id, other.ID)
             
 
@@ -251,6 +253,7 @@ def spread_lowest_total_cost(state: PlanetWars):
             planet = state.planets[planet_id]
             distance = state.distance(planet_id, other.ID)
             other_growth_rate = other.growth_rate
+            logging.debug(f"Neutral planet growth rate: {other_growth_rate}")
             if turns_until_capture > distance:
                 if math.isinf(turns_until_capture):
                     # not targeted
@@ -259,11 +262,11 @@ def spread_lowest_total_cost(state: PlanetWars):
                     if planet.num_ships <= ships_required:
                         continue
                     
-                    costs[(planet_id, other.ID)] = ships_required
+                    costs[(planet_id, other.ID)] = ships_required - GROWTH_VALUE * other_growth_rate
                     capture_values[(planet_id, other.ID)] = capture_value
                     moves[(planet_id, other.ID)] = ships_required
-                    if ships_required < lowest_cost_cost:
-                        lowest_cost_cost = ships_required
+                    if costs[(planet_id, other.ID)] < lowest_cost_cost:
+                        lowest_cost_cost = costs[(planet_id, other.ID)]
                         lowest_cost_move = (planet_id, other.ID)
                         
                 else:
@@ -276,11 +279,11 @@ def spread_lowest_total_cost(state: PlanetWars):
                     if planet.num_ships <= ships_required:
                         continue # Not enough ships on this planet
                     
-                    costs[(planet_id, other.ID)] = ships_required
+                    costs[(planet_id, other.ID)] = ships_required - GROWTH_VALUE * other_growth_rate
                     capture_values[(planet_id, other.ID)] = capture_value
                     moves[(planet_id, other.ID)] = ships_required
-                    if ships_required < lowest_cost_cost:
-                        lowest_cost_cost = ships_required
+                    if costs[(planet_id, other.ID)] < lowest_cost_cost:
+                        lowest_cost_cost = costs[(planet_id, other.ID)]
                         lowest_cost_move = (planet_id, other.ID)
 
     if lowest_cost_move is None:
