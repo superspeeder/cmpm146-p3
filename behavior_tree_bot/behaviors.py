@@ -154,7 +154,7 @@ def spread_to_cheapest_planet(state):
         #if enemy closer than multiply by 5
         #if negative then don't multiply
         if closer_to_target > 0:
-            conquer_cost =  (closer_to_target)*5 + weakest_avail_planet.num_ships + 1
+            conquer_cost =  (closer_to_target)*growth_rate + weakest_avail_planet.num_ships + 1
         elif closer_to_target < 0:
             conquer_cost =  weakest_avail_planet.num_ships *2
         for every in state.enemy_fleets():
