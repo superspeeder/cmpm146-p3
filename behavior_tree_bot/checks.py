@@ -34,8 +34,16 @@ def if_fleet_pursuing_closest(state):
   for fleet in state.my_fleets():
       if fleet.destination_planet == closest_planet.ID:
           return False
+  return True
       
 def if_enroute_fleet_reinforcements(state):
+  fleets_enroute_count = {} #key is planet and value is num of fleets enroute
+  for my_fleet in state.my_fleets():
+      fleets_enroute_count[my_fleet.destination_planet] = fleets_enroute_count[my_fleet.destination_planet] + 1
+      for enemy_fleet in state.enemy_fleets():
+          if my_fleet.destination_planet == enemy_fleet.destination_planet and my_fleet.destination_planet in state.neutral_planets and (enemy_fleet.num_ships - my_fleet.destination_planet.num_ships) > 0 and fleets_enroute_count[my_fleet.destination_planet] < 2:
+          #if statement checks if my_fleet and enemy_fleet have same target, if target is a neutral planet, if enemys fleet have enough to conquer, and if there are already reinforcements enroute
+            return True
 
       
-  return True
+  
