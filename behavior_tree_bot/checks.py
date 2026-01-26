@@ -35,4 +35,7 @@ def if_fleet_pursuing_closest(state):
       if fleet.destination_planet == closest_planet.ID:
           return False
       
+def if_enroute_fleet_reinforcements(state):
+
+      
   return True

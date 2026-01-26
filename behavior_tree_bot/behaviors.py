@@ -214,10 +214,21 @@ def spread_lowest_total_cost(state: PlanetWars):
     
     lowest_cost_cost: int = math.inf
     lowest_cost_move: tuple[int, int] | None = None
+
+    #gets enemy planet with the the most ships
+    enemy_planet_ships = {}
+    for planet in state.enemy_planets():
+        enemy_planet_ships[planet] = planet.num_ships
+    if len(enemy_planet_ships) == 0:
+        return False
+    enemy_strongest_planet = max(enemy_planet_ships, key=enemy_planet_ships.get)
     
     # Prevent us from sending ships to a planet for no reason
     for fleet in state.my_fleets():
         already_targeted_destinations.add(fleet.destination_planet)
+
+    for fleet in state.enemy_fleets():
+        enemy_targets[fleet.destination_planet] = fleet
     
     for other in state.enemy_planets():
         if other.ID in already_targeted_destinations:
@@ -248,17 +259,24 @@ def spread_lowest_total_cost(state: PlanetWars):
         
         turns_until_capture = math.inf
         if other.ID in enemy_targets:
-            turns_until_capture = enemy_targets[other.ID].turns_remaining()
+            turns_until_capture = enemy_targets[other.ID].turns_remaining
         
         for planet_id in allowed_start_points:
             planet = state.planets[planet_id]
             distance = state.distance(planet_id, other.ID)
             other_growth_rate = other.growth_rate
+            strongest_enemy_distance_target = state.distance(enemy_strongest_planet.ID,other.ID)
+            my_strongest_distance_target = state.distance(planet_id,other.ID)
+            closer_to_target = my_strongest_distance_target - strongest_enemy_distance_target
             logging.debug(f"Neutral planet growth rate: {other_growth_rate}")
             if turns_until_capture > distance:
                 if math.isinf(turns_until_capture):
                     # not targeted
-                    ships_required = other.num_ships + 1
+                    if closer_to_target > 0:
+                        ships_required =  (closer_to_target)*other_growth_rate + other.num_ships + 1
+                    else :
+                        ships_required = other.num_ships * 2
+                    #ships_required = 7
                     capture_value = other_growth_rate
                     if planet.num_ships <= ships_required:
                         continue

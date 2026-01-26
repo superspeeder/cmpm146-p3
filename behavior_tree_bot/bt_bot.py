@@ -50,7 +50,7 @@ def setup_behavior_tree():
 
     attack_best_value = Action(spread_lowest_total_cost)
 
-    root.child_nodes = [attack_cheapest]
+    root.child_nodes = [attack_best_value]
 
     logging.info('\n' + root.tree_to_string())
     return root
