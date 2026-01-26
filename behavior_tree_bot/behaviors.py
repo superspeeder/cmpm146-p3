@@ -313,3 +313,42 @@ def spread_lowest_total_cost(state: PlanetWars):
     lowest_cost_move = min(costs.keys(), key=lambda move: costs[move])
     
     return issue_order(state, lowest_cost_move[0], lowest_cost_move[1], moves[lowest_cost_move])
+
+def send_reinforcements(state: PlanetWars):
+    targets: dict[int, int] = {}
+    time: dict[int, int] = {}
+    for fleet in state.enemy_fleets():
+        fleet: Fleet
+        planet: Planet = state.planets[fleet.destination_planet]
+        if planet.owner == 1:
+            total_when_reached = planet.num_ships + planet.growth_rate * fleet.turns_remaining
+            time[fleet.destination_planet] = fleet.turns_remaining
+            if total_when_reached <= fleet.num_ships:
+                targets[fleet.destination_planet] = math.ceil((fleet.num_ships - total_when_reached + 1) * 1.5)
+                time[fleet.destination_planet] = fleet.turns_remaining
+    
+    if len(targets) == 0:
+        return False
+    
+    desired_target = min(targets.keys(), key=lambda p: targets[p])
+    desired_distance = time[desired_target]
+    desired_ships = targets[desired_target]
+    
+    closest_planet = None
+    closest_distance = math.inf
+    
+    for planet in state.my_planets():
+        distance = state.distance(planet.ID, desired_target)
+        if distance > desired_distance:
+            continue
+        if planet.num_ships < desired_ships + 1:
+            continue
+        
+        if distance < closest_distance:
+            closest_distance = distance
+            closest_planet = planet.ID
+    
+    if math.isinf(closest_distance):
+        return False
+    
+    return issue_order(state, closest_planet, desired_target, desired_ships)

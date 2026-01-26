@@ -50,7 +50,12 @@ def setup_behavior_tree():
 
     attack_best_value = Action(spread_lowest_total_cost)
 
-    root.child_nodes = [attack_best_value]
+    reinforcements_plan = Sequence(name = "Reinforcement Strategy")
+    fleet_reinforce_check = Check(if_enroute_fleet_reinforcements)
+    fleet_reinforce = Action(send_reinforcements)
+    reinforcements_plan.child_nodes = [fleet_reinforce_check, fleet_reinforce]
+
+    root.child_nodes = [reinforcements_plan, attack_best_value]
 
     logging.info('\n' + root.tree_to_string())
     return root
