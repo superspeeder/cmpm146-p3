@@ -49,10 +49,10 @@ def if_enroute_fleet_reinforcements(state):
           #if statement checks if my_fleet and enemy_fleet have same target, if target is a neutral planet, if enemys fleet have enough to conquer, and if there are already reinforcements enroute
             return True
 
-  def if_enemy_dominating(state):
-    all_planets_list = state.not_my_planets() + state.my_planets()
-    if len(state.enemy_planets()) > (1/2)(len(all_planets_list)):
-        return True
+def if_enemy_dominating(state):
+  all_planets_list = state.not_my_planets() + state.my_planets()
+  if len(state.enemy_planets()) > (1/2)(len(all_planets_list)):
+      return True
 
       
   

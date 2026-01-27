@@ -32,7 +32,12 @@ def setup_behavior_tree():
     fleet_offensive_reinforce = Action(send_offensive_reinforcements)
     reinforcements_plan.child_nodes = [fleet_offensive_reinforce_check, fleet_offensive_reinforce]
 
-    root.child_nodes = [reinforcements_plan, attack_best_value]
+    defensive_reinforcement_plan = Sequence(name = "Defensive Strategy")
+    if_losing_check = Check(if_enemy_dominating)
+    send_defensive_reinforcements = Action(send_defensive_reinforcements)
+    defensive_reinforcement_plan.child_nodes = [if_losing_check,send_defensive_reinforcements]
+
+    root.child_nodes = [reinforcements_plan,defensive_reinforcement_plan, attack_best_value]
 
     logging.info('\n' + root.tree_to_string())
     return root
