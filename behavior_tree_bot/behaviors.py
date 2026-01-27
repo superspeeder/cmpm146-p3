@@ -383,13 +383,13 @@ def defensive_reinforcements(state):
     if len(my_planet_ships) == 0:
         return False
     my_strongest_planet = max(my_planet_ships, key=my_planet_ships.get)
-    reinforcement_size = (2/10)(my_strongest_planet.num_ships)
+    reinforcement_size = math.ceil((2/10)*(my_strongest_planet.num_ships))
     planet_to_help = None
     for planet in state.my_planets():
-        if planet.num_ships < (1/10)(my_strongest_planet.num_ships):
+        if planet.num_ships < math.ceil((9/10)*(my_strongest_planet.num_ships)):
             planet_to_help = planet
     
-    if not planet_to_help or not my_strongest_planet:
+    if planet_to_help is None or my_strongest_planet is None:
         return False
     
-    return issue_order(state, my_strongest_planet, planet_to_help, reinforcement_size)
+    return issue_order(state, my_strongest_planet.ID, planet_to_help.ID, reinforcement_size)

@@ -51,7 +51,7 @@ def if_enroute_fleet_reinforcements(state):
 
 def if_enemy_dominating(state):
   all_planets_list = state.not_my_planets() + state.my_planets()
-  if len(state.enemy_planets()) > (1/2)(len(all_planets_list)):
+  if len(state.my_planets()) < (1/2)*(len(all_planets_list)):
       return True
 
       

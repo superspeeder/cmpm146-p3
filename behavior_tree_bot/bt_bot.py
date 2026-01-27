@@ -34,7 +34,7 @@ def setup_behavior_tree():
 
     defensive_reinforcement_plan = Sequence(name = "Defensive Strategy")
     if_losing_check = Check(if_enemy_dominating)
-    send_defensive_reinforcements = Action(send_defensive_reinforcements)
+    send_defensive_reinforcements = Action(defensive_reinforcements)
     defensive_reinforcement_plan.child_nodes = [if_losing_check,send_defensive_reinforcements]
 
     root.child_nodes = [reinforcements_plan,defensive_reinforcement_plan, attack_best_value]
