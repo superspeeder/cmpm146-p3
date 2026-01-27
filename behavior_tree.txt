@@ -1,0 +1,9 @@
+INFO:root:
+Selector: High Level Ordering of Strategies
+| Sequence: Reinforcement Strategy
+| | Check: if_enroute_fleet_reinforcements
+| | Action: send_offensive_reinforcements
+| Sequence: Defensive Strategy
+| | Check: if_enemy_dominating
+| | Action: defensive_reinforcements
+| Action: spread_lowest_total_cost
