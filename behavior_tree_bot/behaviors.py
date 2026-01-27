@@ -375,3 +375,21 @@ def send_offensive_reinforcements(state: PlanetWars):
         return False
     
     return issue_order(state, closest_planet, desired_target, desired_ships)
+
+def defensive_reinforcements(state):
+    my_planet_ships = {}
+    for planet in state.enemy_planets():
+        my_planet_ships[planet] = planet.num_ships
+    if len(my_planet_ships) == 0:
+        return False
+    my_strongest_planet = max(my_planet_ships, key=my_planet_ships.get)
+    reinforcement_size = (2/10)(my_strongest_planet.num_ships)
+    planet_to_help = None
+    for planet in state.my_planets():
+        if planet.num_ships < (1/10)(my_strongest_planet.num_ships):
+            planet_to_help = planet
+    
+    if not planet_to_help or not my_strongest_planet:
+        return False
+    
+    return issue_order(state, my_strongest_planet, planet_to_help, reinforcement_size)
