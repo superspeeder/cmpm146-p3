@@ -357,9 +357,7 @@ def send_offensive_reinforcements(state: PlanetWars):
     
     closest_planet = None
     closest_distance = math.inf
-    
-    logging.info(f"{desired_target} {desired_distance} {desired_ships + 1}")
-    
+        
     for planet in state.my_planets():
         distance = state.distance(planet.ID, desired_target)
         if distance > desired_distance:
@@ -378,15 +376,27 @@ def send_offensive_reinforcements(state: PlanetWars):
 
 def defensive_reinforcements(state):
     my_planet_ships = {}
-    for planet in state.enemy_planets():
+    for planet in state.my_planets():
         my_planet_ships[planet] = planet.num_ships
+
     if len(my_planet_ships) == 0:
         return False
+
     my_strongest_planet = max(my_planet_ships, key=my_planet_ships.get)
-    reinforcement_size = math.ceil((2/10)*(my_strongest_planet.num_ships))
+    reinforcement_size = math.ceil((4/10)*(my_strongest_planet.num_ships))
     planet_to_help = None
+
+    pending = {}
+    for fleet in state.my_fleets():
+        fleet: Fleet
+        if fleet.destination_planet in pending:
+            pending[fleet.destination_planet] += fleet.num_ships
+        else:
+            pending[fleet.destination_planet] = fleet.num_ships
+            
+
     for planet in state.my_planets():
-        if planet.num_ships < math.ceil((9/10)*(my_strongest_planet.num_ships)):
+        if (planet.num_ships + pending.get(planet.ID, 0)) < math.ceil((4/10)*(my_strongest_planet.num_ships)):
             planet_to_help = planet
     
     if planet_to_help is None or my_strongest_planet is None:
