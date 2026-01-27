@@ -317,7 +317,7 @@ def spread_lowest_total_cost(state: PlanetWars):
     
     return issue_order(state, lowest_cost_move[0], lowest_cost_move[1], moves[lowest_cost_move])
 
-def send_reinforcements(state: PlanetWars):
+def send_offensive_reinforcements(state: PlanetWars):
     targets: dict[int, int] = {}
     time: dict[int, int] = {}
     pending_ships: dict[int, int] = {}
