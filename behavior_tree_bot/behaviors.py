@@ -208,9 +208,7 @@ def spread_lowest_total_cost(state: PlanetWars):
     capture_values: dict[int, int] = {} # For now, capture value is just growth rate (+ ENEMY_CONQUER_VALUE if owned by an enemy)
     enemy_targets: dict[int, Fleet] = {}
     already_targeted_destinations: set[int] = set()
-    
-    # For now, disallow any planets with only 1 ship since we will never send from them anyways
-    allowed_start_points: set[int] = {planet.ID for planet in state.my_planets() if planet.num_ships > 1}
+    pending_ships: dict[int, int] = {}
     
     lowest_cost_cost: int = math.inf
     lowest_cost_move: tuple[int, int] | None = None
@@ -228,11 +226,17 @@ def spread_lowest_total_cost(state: PlanetWars):
         already_targeted_destinations.add(fleet.destination_planet)
 
     for fleet in state.enemy_fleets():
-        enemy_targets[fleet.destination_planet] = fleet
+        fleet: Fleet
+        planet: Planet = state.planets[fleet.destination_planet]
+        if planet.ID in pending_ships:
+            pending_ships[planet.ID] += fleet.num_ships
+        else:
+            pending_ships[planet.ID] = fleet.num_ships
+            
+        enemy_targets[fleet.destination_planet] = fleet        
     
-    for fleet in state.enemy_fleets():
-        enemy_targets[fleet.destination_planet] = fleet
-        
+    # For now, disallow any planets with only 1 ship since we will never send from them anyways
+    allowed_start_points: set[int] = {planet.ID for planet in state.my_planets() if planet.num_ships > (1 + pending_ships.get(planet.ID, 0))}
     
     for other in state.enemy_planets():
         if other.ID in already_targeted_destinations:
@@ -244,7 +248,7 @@ def spread_lowest_total_cost(state: PlanetWars):
             other_growth_rate = other.growth_rate
             total_required_ships_for_capture = other_growth_rate * distance + other.num_ships + 1
             capture_value = other_growth_rate + ENEMY_CONQUER_VALUE
-            if total_required_ships_for_capture >= planet.num_ships:
+            if total_required_ships_for_capture >= planet.num_ships or planet.num_ships - total_required_ships_for_capture < 1 + pending_ships.get(planet.ID, 0):
                 continue # Not enough ships to capture
 
             costs[(planet_id, other.ID)] = total_required_ships_for_capture - GROWTH_VALUE * other_growth_rate + distance
@@ -270,7 +274,6 @@ def spread_lowest_total_cost(state: PlanetWars):
             strongest_enemy_distance_target = state.distance(enemy_strongest_planet.ID,other.ID)
             my_strongest_distance_target = state.distance(planet_id,other.ID)
             closer_to_target = my_strongest_distance_target - strongest_enemy_distance_target
-            logging.debug(f"Neutral planet growth rate: {other_growth_rate}")
             if turns_until_capture > distance:
                 if math.isinf(turns_until_capture):
                     # not targeted
@@ -280,7 +283,7 @@ def spread_lowest_total_cost(state: PlanetWars):
                         ships_required = other.num_ships * 2
                     #ships_required = 7
                     capture_value = other_growth_rate
-                    if planet.num_ships <= ships_required:
+                    if ships_required >= planet.num_ships or planet.num_ships - ships_required < 1 + pending_ships.get(planet.ID, 0):
                         continue
                     
                     costs[(planet_id, other.ID)] = ships_required - GROWTH_VALUE * other_growth_rate + distance
@@ -297,7 +300,7 @@ def spread_lowest_total_cost(state: PlanetWars):
                     ships_required_after_capture = max(0, enemy_targets[other.ID].num_ships - total_growth_before_attack) + 1
                     ships_required = ships_required_after_capture + other.num_ships # total number of ships required to capture and hold planet
                     capture_value = other_growth_rate + ENEMY_CONQUER_VALUE
-                    if planet.num_ships <= ships_required:
+                    if ships_required >= planet.num_ships or planet.num_ships - total_required_ships_for_capture < 1 + pending_ships.get(planet.ID, 0):
                         continue # Not enough ships on this planet
                     
                     costs[(planet_id, other.ID)] = ships_required - GROWTH_VALUE * other_growth_rate + distance
@@ -317,13 +320,31 @@ def spread_lowest_total_cost(state: PlanetWars):
 def send_reinforcements(state: PlanetWars):
     targets: dict[int, int] = {}
     time: dict[int, int] = {}
+    pending_ships: dict[int, int] = {}
+    for fleet in state.my_fleets():
+        fleet: Fleet
+        planet: Planet = state.planets[fleet.destination_planet]
+        if planet.ID in pending_ships:
+            pending_ships[planet.ID] += fleet.num_ships
+        else:
+            pending_ships[planet.ID] = fleet.num_ships
+        
     for fleet in state.enemy_fleets():
         fleet: Fleet
         planet: Planet = state.planets[fleet.destination_planet]
-        if planet.owner == 1:
-            total_when_reached = planet.num_ships + planet.growth_rate * fleet.turns_remaining
+        if planet.owner == 0:
+            total_when_reached = planet.num_ships + pending_ships.get(planet.ID, 0)
             time[fleet.destination_planet] = fleet.turns_remaining
             if total_when_reached <= fleet.num_ships:
+                logging.info(f"Target for reinforce: {planet}")
+                targets[fleet.destination_planet] = math.ceil((fleet.num_ships - total_when_reached + 1) * 1.5)
+                time[fleet.destination_planet] = fleet.turns_remaining
+                
+        elif planet.owner == 1:
+            total_when_reached = planet.num_ships + pending_ships.get(planet.ID, 0) + planet.growth_rate * fleet.turns_remaining
+            time[fleet.destination_planet] = fleet.turns_remaining
+            if total_when_reached <= fleet.num_ships:
+                logging.info(f"Target for reinforce: {planet}")
                 targets[fleet.destination_planet] = math.ceil((fleet.num_ships - total_when_reached + 1) * 1.5)
                 time[fleet.destination_planet] = fleet.turns_remaining
     
@@ -337,6 +358,8 @@ def send_reinforcements(state: PlanetWars):
     closest_planet = None
     closest_distance = math.inf
     
+    logging.info(f"{desired_target} {desired_distance} {desired_ships + 1}")
+    
     for planet in state.my_planets():
         distance = state.distance(planet.ID, desired_target)
         if distance > desired_distance:
@@ -347,7 +370,7 @@ def send_reinforcements(state: PlanetWars):
         if distance < closest_distance:
             closest_distance = distance
             closest_planet = planet.ID
-    
+            
     if math.isinf(closest_distance):
         return False
     
